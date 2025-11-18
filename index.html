@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+  <meta charset="utf-8">
+
+  <meta name="viewport" content="initial-scale=1, width=device-width">
+
+  <link rel="stylesheet" href="./index.css" />
+
+</head>
+
+<body>
+
+  <div class="group-parent">
+
+    <div class="cherry-group">
+      <div class="cherrywheel-1-parent">
+
+        <img class="cherrywheel-1-icon" src="./CherryWheel.png" alt="Cherry Wheel">
+
+        <img class="cherrybody-icon" src="./CherryBody.png" alt="Cherry Body">
+
+      </div>
+    </div>
+
+    <div class="battery-group">
+      <div class="battery-wrapper">
+        <img class="battery-1-icon" src="./battery.png" alt="Battery">
+      </div>
+    </div>
+
+    <div class="u9-group">
+      <div class="u9wheel-1-parent">
+
+      <img class="u9wheel-1-icon" src="./U9Wheel.png" alt="U9 Wheel">
+
+      <img class="u9body-1-icon" src="./U9Body.png" alt="U9 Body">
+
+      </div>
+    </div>
+
+    <div class="nio-group">
+      <div class="niowheel-1-parent">
+
+        <img class="niowheel-1-icon" src="./NioWheel.png" alt="Nio Wheel">
+
+        <img class="niobody-1-icon" src="./NioBody.png" alt="Nio Body">
+
+      </div>
+    </div>
+
+    <div class="score-display" id="scoreDisplay">Score: 0</div>
+
+  </div>
+
+  <script>
+    const nioBody = document.querySelector(".niobody-1-icon");
+    const u9Body = document.querySelector(".u9body-1-icon");
+    const u9Wheel = document.querySelector(".u9wheel-1-icon");
+    const cherryBody = document.querySelector(".cherrybody-icon");
+    const batteryWrapper = document.querySelector(".battery-wrapper");
+    const batterySprite = document.querySelector(".battery-1-icon");
+    const scoreDisplay = document.getElementById("scoreDisplay");
+
+    const UI_SCALE = 0.8;
+    const scaleValue = (value) => value * UI_SCALE;
+    const scalePx = (value) => `${scaleValue(value)}px`;
+    const translateYValue = (value) => `translateY(${scalePx(value)})`;
+    const translateXPath = (value) => `translateX(${value}px)`;
+    const translateYRotatePath = (value, rotationDeg) => `translateY(${value}px) rotate(${rotationDeg}deg)`;
+    document.documentElement.style.setProperty("--ui-scale", UI_SCALE);
+
+    const createAnimator = (element, frames, timing, resetValue = "translateY(0)") => {
+      let animation = null;
+      const resetTransform = () => {
+        element.style.transform = resetValue;
+      };
+
+      return () => {
+        if (!element) return;
+        if (animation) {
+          const computed = getComputedStyle(element).transform;
+          animation.cancel();
+          element.style.transform = computed !== "none" ? computed : resetValue;
+        }
+
+        animation = element.animate(frames, timing);
+        animation.oncancel = () => {
+          animation = null;
+        };
+        animation.onfinish = () => {
+          if (animation) {
+            animation.cancel(); // remove fill effect so inline reset is visible
+          }
+          resetTransform();
+          animation = null;
+        };
+      };
+    };
+
+    if (nioBody) {
+      const nioFrames = [
+        { transform: translateYValue(0), offset: 0 },
+        { transform: translateYValue(-10), offset: 0.357142 },
+        { transform: translateYValue(10), offset: 0.685714 },
+        { transform: translateYValue(0), offset: 1 },
+      ];
+      const nioTiming = { duration: 700, fill: "forwards" };
+      var startNioBounce = createAnimator(nioBody, nioFrames, nioTiming);
+    }
+
+    if (u9Body) {
+      const u9BodyFrames = [
+        { transform: translateYValue(0), offset: 0 },
+        { transform: translateYValue(-95), offset: 0.27 },
+        { transform: translateYValue(5), offset: 0.54 },
+        { transform: translateYValue(-15), offset: 0.74 },
+        { transform: translateYValue(0), offset: 1 },
+      ];
+      const u9BodyTiming = { duration: 1000, fill: "forwards" };
+      var startU9BodyBounce = createAnimator(u9Body, u9BodyFrames, u9BodyTiming);
+    }
+
+    if (u9Wheel) {
+      const u9WheelFrames = [
+        { transform: translateYValue(0), offset: 0 },
+        { transform: translateYValue(-75), offset: 0.555555 },
+        { transform: translateYValue(0), offset: 1 },
+      ];
+      const u9WheelTiming = {
+        duration: 450,
+        fill: "forwards",
+        delay: 50,
+      };
+      var startU9WheelBounce = createAnimator(u9Wheel, u9WheelFrames, u9WheelTiming);
+    }
+
+    if (cherryBody) {
+      const cherryFrames = [
+        { transform: "rotate(0deg)", offset: 0 },
+        { transform: "rotate(-5deg)", offset: 0.4 },
+        { transform: "rotate(3deg)", offset: 0.62 },
+        { transform: "rotate(-2deg)", offset: 0.8 },
+        { transform: "rotate(0deg)", offset: 1 },
+      ];
+      const cherryTiming = { duration: 1000, fill: "forwards" };
+      var startCherryTwist = createAnimator(cherryBody, cherryFrames, cherryTiming, "rotate(0deg)");
+    }
+
+    const BATTERY_RUN_DURATION = 2000;
+    const batteryXFrames = [
+      { transform: translateXPath(0), offset: 0 },
+      { transform: translateXPath(2000), offset: 1 },
+    ];
+    const batteryXTiming = {
+      duration: BATTERY_RUN_DURATION,
+      fill: "forwards",
+      easing: "cubic-bezier(.12, 0.3, 0.7, 0.92)",
+    };
+    const batteryYFrames = [
+      { transform: translateYRotatePath(0, -6), offset: 0, easing: "linear" },
+      { transform: translateYRotatePath(0, -6), offset: 200 / BATTERY_RUN_DURATION, easing: "linear" },
+      { transform: translateYRotatePath(48, 0), offset: 300 / BATTERY_RUN_DURATION, easing: "linear" },
+      { transform: translateYRotatePath(48, 0), offset: 1 },
+    ];
+    const batteryYTiming = {
+      duration: BATTERY_RUN_DURATION,
+      fill: "forwards",
+    };
+    const BATTERY_X_RESET = "translateX(0px)";
+    const BATTERY_Y_RESET = "translateY(0px) rotate(-6deg)";
+    const BATTERY_INTERVAL = 2000;
+    const BASE_CAPTURE_TOLERANCE = 75;
+    const BASE_CAPTURE_LIFT = 60;
+    const BASE_COLLISION_VERTICAL_TOLERANCE = 75;
+    const CAPTURE_TOLERANCE = scaleValue(BASE_CAPTURE_TOLERANCE);
+    const CAPTURE_LIFT = scaleValue(BASE_CAPTURE_LIFT);
+    const COLLISION_VERTICAL_TOLERANCE = scaleValue(BASE_COLLISION_VERTICAL_TOLERANCE);
+    const NIO_MISS_OFFSET = scaleValue(30);
+    const CAPTURE_DURATION = 330;
+    const NIO_MISS_DURATION = 300;
+
+    const gameState = {
+      score: 0,
+      isBatteryActive: false,
+      batteryXAnimation: null,
+      batteryYAnimation: null,
+      batteryWatcherId: null,
+      intervalId: null,
+      liftAnimation: null,
+      nioMissAnimation: null,
+      u9IsJumping: false,
+      inputQueue: [],
+    };
+
+    const MatrixClass = window.DOMMatrix || window.WebKitCSSMatrix || window.MSCSSMatrix;
+
+    const createMatrix = (value) => {
+      if (!MatrixClass) {
+        return { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+      }
+      return value && value !== "none" ? new MatrixClass(value) : new MatrixClass();
+    };
+
+    const cloneMatrix = (matrix) => {
+      if (!MatrixClass) {
+        return { ...matrix };
+      }
+      return matrix ? new MatrixClass(matrix.toString()) : new MatrixClass();
+    };
+
+    function matrixToString(matrix) {
+      return `matrix(${matrix.a}, ${matrix.b}, ${matrix.c}, ${matrix.d}, ${matrix.e}, ${matrix.f})`;
+    }
+
+    const persistElementMatrix = (element, animationKey, fallbackTransform) => {
+      if (!element) return createMatrix();
+      const computed = getComputedStyle(element).transform;
+      const matrix = createMatrix(computed);
+      if (animationKey && gameState[animationKey]) {
+        gameState[animationKey].cancel();
+        gameState[animationKey] = null;
+      }
+      if (computed === "none" && fallbackTransform) {
+        element.style.transform = fallbackTransform;
+      } else {
+        element.style.transform = matrixToString(matrix);
+      }
+      return matrix;
+    };
+
+    const queueInput = (type) => {
+      if (!type) return;
+      gameState.inputQueue.push(type);
+    };
+
+    const processInputQueue = () => {
+      if (!gameState.isBatteryActive || gameState.inputQueue.length === 0) return;
+      while (gameState.inputQueue.length > 0 && gameState.isBatteryActive) {
+        const nextInput = gameState.inputQueue.shift();
+        if (nextInput === "capture") {
+          attemptNioCapture();
+        }
+      }
+    };
+
+    const resetBatteryElement = () => {
+      if (!batteryWrapper || !batterySprite) return;
+      batteryWrapper.style.opacity = 0;
+      batteryWrapper.style.transform = BATTERY_X_RESET;
+      batterySprite.style.transform = BATTERY_Y_RESET;
+    };
+
+    const stopBatteryMonitoring = () => {
+      if (gameState.batteryWatcherId) {
+        cancelAnimationFrame(gameState.batteryWatcherId);
+        gameState.batteryWatcherId = null;
+      }
+    };
+
+    const endBatteryRun = () => {
+      stopBatteryMonitoring();
+      ["batteryXAnimation", "batteryYAnimation", "liftAnimation"].forEach((key) => {
+        const animation = gameState[key];
+        if (animation) {
+          animation.cancel();
+          gameState[key] = null;
+        }
+      });
+      gameState.isBatteryActive = false;
+      resetBatteryElement();
+    };
+
+    const updateScore = () => {
+      if (scoreDisplay) {
+        scoreDisplay.textContent = `Score: ${gameState.score}`;
+      }
+    };
+
+    const checkU9Collision = () => {
+      if (!batterySprite || !u9Body || !gameState.isBatteryActive) return;
+      const batteryRect = batterySprite.getBoundingClientRect();
+      const u9Rect = u9Body.getBoundingClientRect();
+      const horizontalOverlap = Math.min(batteryRect.right, u9Rect.right) - Math.max(batteryRect.left, u9Rect.left);
+      const verticalOverlap = u9Rect.bottom - batteryRect.top;
+      if (horizontalOverlap > 0 && verticalOverlap > COLLISION_VERTICAL_TOLERANCE) {
+        endBatteryRun();
+      }
+    };
+
+    const startBatteryMonitor = () => {
+      const step = () => {
+        if (!gameState.isBatteryActive) return;
+        processInputQueue();
+        checkU9Collision();
+        gameState.batteryWatcherId = requestAnimationFrame(step);
+      };
+      gameState.batteryWatcherId = requestAnimationFrame(step);
+    };
+
+    const fireBattery = () => {
+      if (!batteryWrapper || !batterySprite || gameState.isBatteryActive) return;
+      gameState.isBatteryActive = true;
+      batteryWrapper.style.opacity = 1;
+      batteryWrapper.style.transform = BATTERY_X_RESET;
+      batterySprite.style.transform = BATTERY_Y_RESET;
+      if (typeof startCherryTwist === "function") startCherryTwist();
+      gameState.batteryXAnimation = batteryWrapper.animate(batteryXFrames, batteryXTiming);
+      gameState.batteryYAnimation = batterySprite.animate(batteryYFrames, batteryYTiming);
+      gameState.batteryXAnimation.onfinish = () => {
+        endBatteryRun();
+      };
+      startBatteryMonitor();
+    };
+
+    const attemptNioCapture = () => {
+      if (!batteryWrapper || !batterySprite || !nioBody || !gameState.isBatteryActive) return;
+      const batteryRect = batterySprite.getBoundingClientRect();
+      const nioRect = nioBody.getBoundingClientRect();
+      const batteryCenterX = batteryRect.left + batteryRect.width / 2;
+      const nioCenterX = nioRect.left + nioRect.width / 2;
+      if (Math.abs(batteryCenterX - nioCenterX) <= CAPTURE_TOLERANCE) {
+        stopBatteryMonitoring();
+        persistElementMatrix(batteryWrapper, "batteryXAnimation", BATTERY_X_RESET);
+        if (typeof startNioBounce === "function") {
+          startNioBounce();
+        }
+        const startMatrix = persistElementMatrix(batterySprite, "batteryYAnimation", BATTERY_Y_RESET);
+        const endMatrix = cloneMatrix(startMatrix);
+        endMatrix.f -= CAPTURE_LIFT;
+        gameState.liftAnimation = batterySprite.animate(
+          [
+            { transform: matrixToString(startMatrix) },
+            { transform: matrixToString(endMatrix) },
+          ],
+          { duration: CAPTURE_DURATION, fill: "forwards" }
+        );
+        gameState.liftAnimation.onfinish = () => {
+          gameState.score += 1;
+          updateScore();
+          gameState.isBatteryActive = false;
+          gameState.liftAnimation = null;
+          resetBatteryElement();
+        };
+      } else {
+        triggerNioMissFeedback();
+      }
+    };
+
+    const triggerU9Jump = () => {
+      if (gameState.u9IsJumping) return;
+      if (typeof startU9BodyBounce === "function") startU9BodyBounce();
+      if (typeof startU9WheelBounce === "function") startU9WheelBounce();
+      gameState.u9IsJumping = true;
+      setTimeout(() => {
+        gameState.u9IsJumping = false;
+      }, 1000);
+    };
+
+    const triggerNioMissFeedback = () => {
+      if (!nioBody) return;
+      if (gameState.nioMissAnimation) {
+        gameState.nioMissAnimation.cancel();
+      }
+      gameState.nioMissAnimation = nioBody.animate(
+        [
+          { transform: "translateY(0px)" },
+          { transform: `translateY(-${NIO_MISS_OFFSET}px)` },
+          { transform: "translateY(0px)" },
+        ],
+        { duration: NIO_MISS_DURATION, easing: "ease-in-out" }
+      );
+      gameState.nioMissAnimation.onfinish = () => {
+        gameState.nioMissAnimation = null;
+      };
+    };
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "v" || event.key === "V") {
+        triggerU9Jump();
+      }
+      if (event.key === "m" || event.key === "M") {
+        queueInput("capture");
+      }
+    });
+
+    fireBattery();
+    gameState.intervalId = setInterval(() => {
+      if (!gameState.isBatteryActive) {
+        fireBattery();
+      }
+    }, BATTERY_INTERVAL);
+  </script>
+
+</body>
+
+</html>
