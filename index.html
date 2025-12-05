@@ -1,61 +1,39 @@
 <!DOCTYPE html>
-
 <html>
 
 <head>
-
   <meta charset="utf-8">
-
   <meta name="viewport" content="initial-scale=1, width=device-width">
-
   <link rel="stylesheet" href="./index.css" />
-
 </head>
 
 <body>
-
   <div class="group-parent">
-
     <div class="cherry-group">
       <div class="cherrywheel-1-parent">
-
         <img class="cherrywheel-1-icon" src="./CherryWheel.png" alt="Cherry Wheel">
-
         <img class="cherrybody-icon" src="./CherryBody.png" alt="Cherry Body">
-
       </div>
     </div>
-
     <div class="battery-group">
       <div class="battery-wrapper">
         <img class="battery-1-icon" src="./battery.png" alt="Battery">
       </div>
     </div>
-
     <div class="u9-group">
       <div class="u9wheel-1-parent">
-
-      <img class="u9wheel-1-icon" src="./U9Wheel.png" alt="U9 Wheel">
-
-      <img class="u9body-1-icon" src="./U9Body.png" alt="U9 Body">
-
+        <img class="u9wheel-1-icon" src="./U9Wheel.png" alt="U9 Wheel">
+        <img class="u9body-1-icon" src="./U9Body.png" alt="U9 Body">
       </div>
     </div>
-
     <div class="nio-group">
       <div class="niowheel-1-parent">
-
         <img class="niowheel-1-icon" src="./NioWheel.png" alt="Nio Wheel">
-
         <img class="niobody-1-icon" src="./NioBody.png" alt="Nio Body">
-
       </div>
     </div>
-
     <div class="score-display" id="scoreDisplay">Score: 0</div>
-
   </div>
-
   <script>
     const nioBody = document.querySelector(".niobody-1-icon");
     const u9Body = document.querySelector(".u9body-1-icon");
@@ -93,7 +71,7 @@
         };
         animation.onfinish = () => {
           if (animation) {
-            animation.cancel(); // remove fill effect so inline reset is visible
+            animation.cancel();
           }
           resetTransform();
           animation = null;
@@ -150,7 +128,11 @@
       var startCherryTwist = createAnimator(cherryBody, cherryFrames, cherryTiming, "rotate(0deg)");
     }
 
+    // --- CONFIGURATION ---
     const BATTERY_RUN_DURATION = 2000;
+    const BATTERY_INTERVAL_DELAY = 2000; // Gap between runs
+    const BATTERY_X_EASING = "cubic-bezier(.1, 0.34, 0.62, 0.92)"; // Customize speed curve here
+
     const batteryXFrames = [
       { transform: translateXPath(0), offset: 0 },
       { transform: translateXPath(2000), offset: 1 },
@@ -158,12 +140,12 @@
     const batteryXTiming = {
       duration: BATTERY_RUN_DURATION,
       fill: "forwards",
-      easing: "cubic-bezier(.12, 0.3, 0.7, 0.92)",
+      easing: BATTERY_X_EASING,
     };
     const batteryYFrames = [
       { transform: translateYRotatePath(0, -6), offset: 0, easing: "linear" },
-      { transform: translateYRotatePath(0, -6), offset: 200 / BATTERY_RUN_DURATION, easing: "linear" },
-      { transform: translateYRotatePath(48, 0), offset: 300 / BATTERY_RUN_DURATION, easing: "linear" },
+      { transform: translateYRotatePath(0, -6), offset: 150 / BATTERY_RUN_DURATION, easing: "linear" },
+      { transform: translateYRotatePath(48, 0), offset: 250 / BATTERY_RUN_DURATION, easing: "linear" },
       { transform: translateYRotatePath(48, 0), offset: 1 },
     ];
     const batteryYTiming = {
@@ -172,10 +154,10 @@
     };
     const BATTERY_X_RESET = "translateX(0px)";
     const BATTERY_Y_RESET = "translateY(0px) rotate(-6deg)";
-    const BATTERY_INTERVAL = 2000;
-    const BASE_CAPTURE_TOLERANCE = 75;
+
+    const BASE_CAPTURE_TOLERANCE = 80;
     const BASE_CAPTURE_LIFT = 60;
-    const BASE_COLLISION_VERTICAL_TOLERANCE = 75;
+    const BASE_COLLISION_VERTICAL_TOLERANCE = 50;
     const CAPTURE_TOLERANCE = scaleValue(BASE_CAPTURE_TOLERANCE);
     const CAPTURE_LIFT = scaleValue(BASE_CAPTURE_LIFT);
     const COLLISION_VERTICAL_TOLERANCE = scaleValue(BASE_COLLISION_VERTICAL_TOLERANCE);
@@ -183,17 +165,18 @@
     const CAPTURE_DURATION = 330;
     const NIO_MISS_DURATION = 300;
 
+    const INPUT_BUFFER_MS = 150;
+
     const gameState = {
       score: 0,
       isBatteryActive: false,
       batteryXAnimation: null,
       batteryYAnimation: null,
       batteryWatcherId: null,
-      intervalId: null,
       liftAnimation: null,
       nioMissAnimation: null,
       u9IsJumping: false,
-      inputQueue: [],
+      inputQueue: [], // Stores timestamps of active inputs { expiresAt: number }
     };
 
     const MatrixClass = window.DOMMatrix || window.WebKitCSSMatrix || window.MSCSSMatrix;
@@ -232,17 +215,40 @@
       return matrix;
     };
 
-    const queueInput = (type) => {
-      if (!type) return;
-      gameState.inputQueue.push(type);
+    const handleCaptureInput = () => {
+      // Add input to queue with expiration
+      gameState.inputQueue.push({
+        expiresAt: Date.now() + INPUT_BUFFER_MS
+      });
+
+      // Try immediate processing
+      processInputQueue();
     };
 
     const processInputQueue = () => {
-      if (!gameState.isBatteryActive || gameState.inputQueue.length === 0) return;
-      while (gameState.inputQueue.length > 0 && gameState.isBatteryActive) {
-        const nextInput = gameState.inputQueue.shift();
-        if (nextInput === "capture") {
-          attemptNioCapture();
+      if (!gameState.isBatteryActive) return;
+
+      const now = Date.now();
+      // Filter out expired inputs first (and trigger misses if needed)
+      // We iterate backwards to safely remove items
+      for (let i = gameState.inputQueue.length - 1; i >= 0; i--) {
+        const input = gameState.inputQueue[i];
+
+        // Check if this input can capture
+        if (attemptNioCapture()) {
+          // Capture successful! Remove this input.
+          gameState.inputQueue.splice(i, 1);
+          // If we captured, we might want to stop processing other inputs for THIS frame 
+          // to avoid double-counting if we had multiple batteries (future proofing).
+          // For now with 1 battery, attemptNioCapture stops the run, so we are good.
+          return;
+        }
+
+        // If not captured, check expiry
+        if (now > input.expiresAt) {
+          // Input expired without capturing. Trigger miss.
+          triggerNioMissFeedback();
+          gameState.inputQueue.splice(i, 1);
         }
       }
     };
@@ -272,6 +278,8 @@
       });
       gameState.isBatteryActive = false;
       resetBatteryElement();
+      // Use the configured delay
+      setTimeout(fireBattery, BATTERY_INTERVAL_DELAY);
     };
 
     const updateScore = () => {
@@ -294,8 +302,10 @@
     const startBatteryMonitor = () => {
       const step = () => {
         if (!gameState.isBatteryActive) return;
+
         processInputQueue();
         checkU9Collision();
+
         gameState.batteryWatcherId = requestAnimationFrame(step);
       };
       gameState.batteryWatcherId = requestAnimationFrame(step);
@@ -303,26 +313,40 @@
 
     const fireBattery = () => {
       if (!batteryWrapper || !batterySprite || gameState.isBatteryActive) return;
+
+      // Clear old inputs on new run? 
+      // User wants "stack input". If I press M right before the new battery appears, 
+      // it should count. So we DON'T clear the queue here. 
+      // We only let them expire naturally.
+
       gameState.isBatteryActive = true;
       batteryWrapper.style.opacity = 1;
       batteryWrapper.style.transform = BATTERY_X_RESET;
       batterySprite.style.transform = BATTERY_Y_RESET;
+
       if (typeof startCherryTwist === "function") startCherryTwist();
+
       gameState.batteryXAnimation = batteryWrapper.animate(batteryXFrames, batteryXTiming);
       gameState.batteryYAnimation = batterySprite.animate(batteryYFrames, batteryYTiming);
+
       gameState.batteryXAnimation.onfinish = () => {
         endBatteryRun();
       };
+
       startBatteryMonitor();
     };
 
     const attemptNioCapture = () => {
-      if (!batteryWrapper || !batterySprite || !nioBody || !gameState.isBatteryActive) return;
+      if (!batteryWrapper || !batterySprite || !nioBody || !gameState.isBatteryActive) return false;
+
       const batteryRect = batterySprite.getBoundingClientRect();
       const nioRect = nioBody.getBoundingClientRect();
       const batteryCenterX = batteryRect.left + batteryRect.width / 2;
       const nioCenterX = nioRect.left + nioRect.width / 2;
-      if (Math.abs(batteryCenterX - nioCenterX) <= CAPTURE_TOLERANCE) {
+
+      const distance = Math.abs(batteryCenterX - nioCenterX);
+
+      if (distance <= CAPTURE_TOLERANCE) {
         stopBatteryMonitoring();
         persistElementMatrix(batteryWrapper, "batteryXAnimation", BATTERY_X_RESET);
         if (typeof startNioBounce === "function") {
@@ -344,10 +368,11 @@
           gameState.isBatteryActive = false;
           gameState.liftAnimation = null;
           resetBatteryElement();
+          setTimeout(fireBattery, BATTERY_INTERVAL_DELAY);
         };
-      } else {
-        triggerNioMissFeedback();
+        return true; // Captured
       }
+      return false; // Not captured
     };
 
     const triggerU9Jump = () => {
@@ -383,18 +408,12 @@
         triggerU9Jump();
       }
       if (event.key === "m" || event.key === "M") {
-        queueInput("capture");
+        handleCaptureInput();
       }
     });
 
     fireBattery();
-    gameState.intervalId = setInterval(() => {
-      if (!gameState.isBatteryActive) {
-        fireBattery();
-      }
-    }, BATTERY_INTERVAL);
   </script>
-
 </body>
 
 </html>
